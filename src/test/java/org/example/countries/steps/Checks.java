@@ -1,8 +1,8 @@
 package org.example.countries.steps;
 
-import groovy.util.logging.Slf4j;
 import io.qameta.allure.Step;
 import io.restassured.response.ValidatableResponse;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 
@@ -16,18 +16,19 @@ public class Checks {
         List<List<String>> neighbours = response
                 .assertThat()
                 .statusCode(HTTP_OK)
+                .log().all()
                 .extract()
-                .path("borders");
+                .path("$.data.objects[*].borders");
         return neighbours.get(0);
     }
 
-    @Step("Проверка списка гричных стран")
+    @Step("Проверка списка граничных стран")
     public List<String> containsNeighbours(ValidatableResponse testResp) {
         List<List<String>> actualNeighbours = testResp
                 .assertThat()
                 .statusCode(HTTP_OK)
                 .extract()
-                .path("borders");
+                .path("$.data.objects[*].borders");
         return actualNeighbours.get(0);
     }
 }
