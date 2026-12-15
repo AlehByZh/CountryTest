@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static java.net.HttpURLConnection.HTTP_OK;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,19 +24,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class Checks {
 
     private static final Logger log = LoggerFactory.getLogger(Checks.class);
+    private static final Pattern ALPHA_3_PATTERN = Pattern.compile("^[A-Z]{3}$");
 
     @Step("Проверка статуса 200 и получение списка граничных стран")
     public List<String> extractBorders(@Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response) {
-        List<List<String>> bordersByCountry = extractList(
+        List<Map<String, Object>> objects = extractList(
                 response,
-                "$.data.objects[*].borders",
-                "Ответ не содержит поля borders",
+                "$.data.objects",
+                "Ответ не содержит списка объектов стран",
                 "Список стран в ответе пуст"
         );
+        assertEquals(1, objects.size(), "Ожидался ровно 1 объект страны в data.objects, получено: " + objects.size());
 
-        List<String> borders = bordersByCountry.get(0);
-        List<String> result = borders != null ? borders : Collections.emptyList();
-        log.info("Статус ответа {}, извлечены граничные страны: {}", HTTP_OK, result);
+        Map<String, Object> countryObj = objects.get(0);
+        String alpha3 = extractAlpha3(countryObj);
+        List<String> result = extractAndValidateBorders(countryObj, alpha3);
+
+        log.info("Статус ответа {}, извлечены граничные страны для {}: {}", HTTP_OK, alpha3, result);
         attachAllureParameter("borders", result.toString());
         return result;
     }
@@ -51,16 +56,8 @@ public class Checks {
 
         Map<String, List<String>> result = new LinkedHashMap<>();
         for (Map<String, Object> countryObj : objects) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> codes = (Map<String, Object>) countryObj.get("codes");
-            assertNotNull(codes, "Объект страны не содержит поля codes");
-            Object alpha3Obj = codes.get("alpha_3");
-            assertNotNull(alpha3Obj, "Поле codes не содержит alpha_3");
-            String alpha3 = alpha3Obj.toString();
-
-            @SuppressWarnings("unchecked")
-            List<String> borders = (List<String>) countryObj.get("borders");
-            result.put(alpha3, borders != null ? borders : Collections.emptyList());
+            String alpha3 = extractAlpha3(countryObj);
+            result.put(alpha3, extractAndValidateBorders(countryObj, alpha3));
         }
         log.info("Статус ответа {}, извлечены границы для стран: {}", HTTP_OK, result.keySet());
         attachAllureParameter("bordersByCountry", result.toString());
@@ -123,6 +120,33 @@ public class Checks {
         assertNotNull(items, nullMessage);
         assertFalse(items.isEmpty(), emptyMessage);
         return items;
+    }
+
+    private String extractAlpha3(Map<String, Object> countryObj) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> codes = (Map<String, Object>) countryObj.get("codes");
+        assertNotNull(codes, "Объект страны не содержит поля codes");
+        Object alpha3Obj = codes.get("alpha_3");
+        assertNotNull(alpha3Obj, "Поле codes не содержит alpha_3");
+        return alpha3Obj.toString();
+    }
+
+    private List<String> extractAndValidateBorders(Map<String, Object> countryObj, String selfCode) {
+        @SuppressWarnings("unchecked")
+        List<String> borders = (List<String>) countryObj.get("borders");
+        List<String> result = borders != null ? borders : Collections.emptyList();
+        for (String borderCode : result) {
+            assertNotNull(borderCode, "Код граничной страны для " + selfCode + " не должен быть null");
+            assertTrue(
+                    ALPHA_3_PATTERN.matcher(borderCode).matches(),
+                    "Некорректный формат alpha-3 кода границы для " + selfCode + ": " + borderCode
+            );
+        }
+        assertFalse(
+                result.contains(selfCode),
+                "Список границ страны " + selfCode + " не должен содержать её собственный код"
+        );
+        return result;
     }
 
     private void attachAllureParameter(String name, String value) {
