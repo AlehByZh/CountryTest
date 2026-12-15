@@ -1,6 +1,8 @@
 package org.example.countries.steps;
 
 import io.qameta.allure.restassured.AllureRestAssured;
+import io.restassured.config.LogConfig;
+import io.restassured.config.RestAssuredConfig;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import org.example.countries.constants.Constants;
@@ -11,8 +13,9 @@ public class Client {
 
     public RequestSpecification spec() {
         return given()
+                .config(RestAssuredConfig.config().logConfig(LogConfig.logConfig().blacklistHeader("Authorization")))
                 .filter(new AllureRestAssured())
-                .contentType(ContentType.JSON)
+                .accept(ContentType.JSON)
                 .baseUri(Constants.BASE_URI)
                 .basePath(Constants.BASE_API)
                 .auth().oauth2(resolveApiToken());
