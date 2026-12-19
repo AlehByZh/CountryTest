@@ -24,12 +24,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -42,7 +42,7 @@ jobs:
 
       - name: Checkout Allure history from gh-pages
         if: ${{ !cancelled() && hashFiles('target/allure-results/*') != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         continue-on-error: true
         with:
           ref: gh-pages
@@ -78,7 +78,7 @@ jobs:
 
       - name: Upload Allure report
         if: ${{ !cancelled() && hashFiles('target/site/allure-maven-plugin/**') != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: allure-report
           path: target/site/allure-maven-plugin
@@ -86,7 +86,7 @@ jobs:
 
       - name: Upload Allure results
         if: ${{ !cancelled() && hashFiles('target/allure-results/*') != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: allure-results
           path: target/allure-results
