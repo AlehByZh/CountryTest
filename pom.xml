@@ -12,7 +12,7 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <allure.version>3.0.0</allure.version>
+        <allure.version>3.2.0</allure.version>
         <aspectj.version>1.9.22</aspectj.version>
         <api.token></api.token>
     </properties>
@@ -88,7 +88,7 @@
                     </argLine>
                     <systemPropertyVariables>
                         <allure.results.directory>${project.build.directory}/allure-results</allure.results.directory>
-                        <junit.jupiter.extensiреаons.autodetection.enabled>true</junit.jupiter.extensiреаons.autodetection.enabled>
+                        <junit.jupiter.extensions.autodetection.enabled>true</junit.jupiter.extensions.autodetection.enabled>
                         <api.token>${api.token}</api.token>
                     </systemPropertyVariables>
                 </configuration>
@@ -103,9 +103,9 @@
             <plugin>
                 <groupId>io.qameta.allure</groupId>
                 <artifactId>allure-maven</artifactId>
-                <version>3.1.0</version>
+                <version>3.2.0</version>
                 <configuration>
-                    <reportVersion>3.19.1</reportVersion>
+                    <reportVersion>3.34.1</reportVersion>
                 </configuration>
             </plugin>
             <plugin>
