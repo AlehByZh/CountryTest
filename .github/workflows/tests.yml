@@ -1,0 +1,93 @@
+name: Run API tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: api-tests-${{ github.event.pull_request.base.ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Maven tests (JUnit 5 + Allure)
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Run tests
+        env:
+          REST_COUNTRIES_TOKEN: ${{ secrets.REST_COUNTRIES_TOKEN }}
+        run: mvn -B test
+
+      - name: Checkout Allure history from gh-pages
+        if: ${{ !cancelled() && hashFiles('target/allure-results/*') != '' }}
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: gh-pages
+          path: gh-pages
+
+      - name: Restore Allure 3 history
+        if: ${{ !cancelled() && hashFiles('target/allure-results/*') != '' }}
+        run: |
+          if [ -f gh-pages/history.jsonl ]; then
+            mkdir -p .allure/history/report
+            cp gh-pages/history.jsonl .allure/history/report/history.jsonl
+          fi
+
+      - name: Generate Allure report
+        if: ${{ !cancelled() && hashFiles('target/allure-results/*') != '' }}
+        run: mvn -B allure:report
+
+      - name: Include updated Allure 3 history in report output
+        if: ${{ !cancelled() && hashFiles('target/site/allure-maven-plugin/**') != '' }}
+        run: |
+          if [ -f .allure/history/report/history.jsonl ]; then
+            cp .allure/history/report/history.jsonl target/site/allure-maven-plugin/history.jsonl
+          fi
+
+      - name: Deploy Allure report to GitHub Pages
+        if: ${{ !cancelled() && hashFiles('target/site/allure-maven-plugin/**') != '' }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: target/site/allure-maven-plugin
+          force_orphan: true
+
+      - name: Upload Allure report
+        if: ${{ !cancelled() && hashFiles('target/site/allure-maven-plugin/**') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: target/site/allure-maven-plugin
+          retention-days: 14
+
+      - name: Upload Allure results
+        if: ${{ !cancelled() && hashFiles('target/allure-results/*') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: target/allure-results
+          retention-days: 14
