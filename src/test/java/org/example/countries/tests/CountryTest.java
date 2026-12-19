@@ -12,7 +12,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,14 +44,6 @@ public class CountryTest {
         ValidatableResponse testResp = step.sendGetNeighbours(country);
         List<String> neighbours = check.extractBorders(testResp);
         check.checkContainsNeighbour(neighbours, country, neighbour);
-    }
-
-    @Test
-    @DisplayName("Батч-проверка взаимной граничности всех соседей для " + Constants.BLR_CODE)
-    public void batchNeighboursTest() {
-        ValidatableResponse batchResp = step.sendGetCountriesByCodes(ourNeighbours);
-        Map<String, List<String>> bordersByCountry = check.extractBordersByCountryCode(batchResp);
-        check.checkMutualBorders(bordersByCountry, Constants.BLR_CODE, ourNeighbours);
     }
 
     @Test

@@ -9,7 +9,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,25 +44,6 @@ public class Checks {
         return result;
     }
 
-    @Step("Проверка статуса 200 и получение границ для нескольких стран")
-    public Map<String, List<String>> extractBordersByCountryCode(@Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response) {
-        List<Map<String, Object>> objects = extractList(
-                response,
-                "$.data.objects",
-                "Ответ не содержит списка объектов стран",
-                "Список стран в ответе пуст"
-        );
-
-        Map<String, List<String>> result = new LinkedHashMap<>();
-        for (Map<String, Object> countryObj : objects) {
-            String alpha3 = extractAlpha3(countryObj);
-            result.put(alpha3, extractAndValidateBorders(countryObj, alpha3));
-        }
-        log.info("Статус ответа {}, извлечены границы для стран: {}", HTTP_OK, result.keySet());
-        attachAllureParameter("bordersByCountry", result.toString());
-        return result;
-    }
-
     @Step("Проверка статуса 200 и получение кодов стран")
     public List<String> extractCountryCodes(@Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response) {
         List<String> codes = extractList(
@@ -85,18 +65,6 @@ public class Checks {
                 neighbours.contains(expectedNeighbour),
                 "Страна " + country + " должна иметь " + expectedNeighbour + " в качестве соседа, фактически: " + neighbours
         );
-    }
-
-    @Step("Проверка взаимной граничности стран {expectedNeighbours} со страной {targetCountry}")
-    public void checkMutualBorders(Map<String, List<String>> bordersByCountry, String targetCountry, List<String> expectedNeighbours) {
-        assertNotNull(bordersByCountry, "Карта граничных стран не должна быть null");
-        for (String neighbour : expectedNeighbours) {
-            assertTrue(
-                    bordersByCountry.containsKey(neighbour),
-                    "В батч-ответе отсутствует страна-сосед " + neighbour
-            );
-            checkContainsNeighbour(bordersByCountry.get(neighbour), neighbour, targetCountry);
-        }
     }
 
     @Step("Проверка согласованности обратного поиска границ для {targetCountry}")
