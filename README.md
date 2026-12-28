@@ -1,5 +1,8 @@
 # CountryTest (`TestJunit5`)
 
+[![Run API tests](https://github.com/AlehByZh/CountryTest/actions/workflows/tests.yml/badge.svg)](https://github.com/AlehByZh/CountryTest/actions/workflows/tests.yml)
+[![Allure Report](https://img.shields.io/badge/Allure%20Report-GitHub%20Pages-blue)](https://alehbyzh.github.io/CountryTest/)
+
 Автотесты для проверки REST API сервиса стран (`https://api.restcountries.com/countries/v5`).
 
 ## Что проверяется
@@ -123,4 +126,5 @@ Workflow [`.github/workflows/tests.yml`](.github/workflows/tests.yml) запус
 1. Добавьте токен в секреты репозитория:  
    `Settings -> Secrets and variables -> Actions -> New repository secret` с именем `REST_COUNTRIES_TOKEN`.
 2. После прогона тестов генерируется отчёт Allure 3 с историей (`history.jsonl`) и публикуется в ветку `gh-pages`.
-3. Опубликованный отчёт доступен по адресу: `https://alehbyzh.github.io/CountryTest/`.
+3. История запусков и логи каждого прогона после мержа: [`Actions → Run API tests`](https://github.com/AlehByZh/CountryTest/actions/workflows/tests.yml).
+4. Опубликованный отчёт доступен по адресу: [GitHub Pages](https://alehbyzh.github.io/CountryTest/).
