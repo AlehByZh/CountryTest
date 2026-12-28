@@ -1,5 +1,6 @@
 package org.example.countries.tests;
 
+import io.restassured.http.Method;
 import io.restassured.response.ValidatableResponse;
 import org.example.countries.constants.Constants;
 import org.example.countries.steps.Checks;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -153,6 +155,22 @@ public class CountryTest {
     public void invalidBorderingCodeFormatTest(String invalidCode) {
         ValidatableResponse response = step.sendGetBorderingCountries(invalidCode);
         check.checkEmptyOrClientErrorResponse(response, "/borders/" + invalidCode);
+    }
+
+    @ParameterizedTest(name = "Негативный сценарий: 401 Unauthorized при заголовке Authorization: {0}")
+    @ValueSource(strings = {"Bearer ", "Basic dXNlcjpwYXNz"})
+    @DisplayName("Негативный сценарий: 401 Unauthorized при пустом Bearer или схеме Basic")
+    public void invalidAuthHeaderSchemeUnauthorizedTest(String authHeader) {
+        ValidatableResponse response = step.sendGetNeighboursWithAuthHeader(targetCountry, authHeader);
+        check.checkErrorResponse(response, HTTP_UNAUTHORIZED);
+    }
+
+    @ParameterizedTest(name = "Негативный сценарий: неподдерживаемый HTTP-метод {0} на GET-эндпоинте")
+    @EnumSource(value = Method.class, names = {"POST", "DELETE"})
+    @DisplayName("Негативный сценарий: неподдерживаемые HTTP-методы (POST, DELETE) на GET-эндпоинте")
+    public void unsupportedHttpMethodTest(Method method) {
+        ValidatableResponse response = step.sendUnsupportedMethodToNeighbours(method, targetCountry);
+        check.checkUnsupportedMethodResponse(response);
     }
 
     private String resolveTargetCountry() {

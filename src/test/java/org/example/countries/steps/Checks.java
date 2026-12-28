@@ -16,12 +16,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import static java.net.HttpURLConnection.HTTP_BAD_METHOD;
 import static java.net.HttpURLConnection.HTTP_BAD_REQUEST;
 import static java.net.HttpURLConnection.HTTP_NOT_FOUND;
 import static java.net.HttpURLConnection.HTTP_OK;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -33,12 +35,7 @@ public class Checks {
 
     @Step("Проверка статуса 200 и получение списка граничных стран")
     public List<String> extractBorders(@Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response) {
-        List<Map<?, ?>> objects = extractObjectList(
-                response,
-                "$.data.objects",
-                "Ответ не содержит списка объектов стран",
-                "Список стран в ответе пуст"
-        );
+        List<Map<?, ?>> objects = extractObjectList(response);
         assertEquals(1, objects.size(), "Ожидался ровно 1 объект страны в data.objects, получено: " + objects.size());
 
         Map<?, ?> countryObj = objects.get(0);
@@ -52,12 +49,7 @@ public class Checks {
 
     @Step("Проверка статуса 200 и получение кодов стран")
     public List<String> extractCountryCodes(@Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response) {
-        List<String> codes = extractStringList(
-                response,
-                "$.data.objects[*].codes.alpha_3",
-                "Ответ не содержит кодов alpha_3",
-                "Список кодов стран в ответе пуст"
-        );
+        List<String> codes = extractStringList(response);
         validateAlpha3Codes(codes, "ответ /borders");
         log.info("Статус ответа {}, извлечены коды стран: {}", HTTP_OK, codes);
         attachAllureParameter("countryCodes", codes.toString());
@@ -116,8 +108,8 @@ public class Checks {
                 .extract()
                 .path("$.data.objects");
         assertNotNull(raw, "Ответ должен содержать массив data.objects");
-        assertTrue(raw instanceof List<?>, "Поле data.objects должно быть массивом, фактически: " + raw.getClass().getSimpleName());
-        assertTrue(((List<?>) raw).isEmpty(), "Ожидался пустой список data.objects, фактически: " + raw);
+        List<?> objects = assertInstanceOf(List.class, raw, "Поле data.objects должно быть массивом");
+        assertTrue(objects.isEmpty(), "Ожидался пустой список data.objects, фактически: " + raw);
         log.info("Подтверждён статус 200 и пустой список data.objects");
     }
 
@@ -189,18 +181,12 @@ public class Checks {
                 .extract()
                 .path("$.errors");
         assertNotNull(rawErrors, "Ответ с ошибкой (" + expectedStatus + ") должен содержать массив errors");
-        assertTrue(rawErrors instanceof List<?>, "Поле errors должно быть массивом, фактически: " + rawErrors.getClass().getSimpleName());
-
-        List<?> errors = (List<?>) rawErrors;
+        List<?> errors = assertInstanceOf(List.class, rawErrors, "Поле errors должно быть массивом");
         assertFalse(errors.isEmpty(), "Массив errors не должен быть пустым для статуса " + expectedStatus);
 
         for (int i = 0; i < errors.size(); i++) {
             Object errorItem = errors.get(i);
-            assertTrue(
-                    errorItem instanceof Map<?, ?>,
-                    "Элемент errors[" + i + "] должен быть объектом, фактически: " + (errorItem == null ? "null" : errorItem.getClass().getSimpleName())
-            );
-            Map<?, ?> errorMap = (Map<?, ?>) errorItem;
+            Map<?, ?> errorMap = assertInstanceOf(Map.class, errorItem, "Элемент errors[" + i + "] должен быть объектом");
             Object message = errorMap.get("message");
             assertTrue(
                     message instanceof String && !((String) message).isBlank(),
@@ -217,6 +203,22 @@ public class Checks {
         log.info("Подтверждён ответ с ошибкой {} и валидным массивом errors ({} шт.)", expectedStatus, errors.size());
     }
 
+    @Step("Проверка ответа на неподдерживаемый HTTP-метод: статус 405 или 404")
+    public void checkUnsupportedMethodResponse(@Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response) {
+        int statusCode = response.extract().statusCode();
+        if (statusCode != HTTP_BAD_METHOD && statusCode != HTTP_NOT_FOUND) {
+            fail("Для неподдерживаемого HTTP-метода ожидался статус 405 или 404, фактически: " + statusCode);
+        }
+        String contentType = response.extract().contentType();
+        String body = response.extract().asString();
+        if (contentType != null && contentType.contains("json") && body != null && !body.isBlank()
+                && response.extract().path("$.errors") != null) {
+            checkErrorResponse(response, statusCode);
+        } else {
+            log.info("Подтверждён статус {} на неподдерживаемый HTTP-метод (без массива errors)", statusCode);
+        }
+    }
+
     private List<?> extractRawList(ValidatableResponse response, String jsonPath, String nullMessage, String emptyMessage) {
         Object raw = response
                 .assertThat()
@@ -224,29 +226,35 @@ public class Checks {
                 .extract()
                 .path(jsonPath);
         assertNotNull(raw, nullMessage);
-        assertTrue(raw instanceof List<?>, "Ожидался список по пути " + jsonPath + ", фактически: " + raw.getClass().getSimpleName());
-        List<?> items = (List<?>) raw;
+        List<?> items = assertInstanceOf(List.class, raw, "Ожидался список по пути " + jsonPath);
         assertFalse(items.isEmpty(), emptyMessage);
         return items;
     }
 
-    private List<Map<?, ?>> extractObjectList(ValidatableResponse response, String jsonPath, String nullMessage, String emptyMessage) {
-        List<?> items = extractRawList(response, jsonPath, nullMessage, emptyMessage);
+    private List<Map<?, ?>> extractObjectList(ValidatableResponse response) {
+        String jsonPath = "$.data.objects";
+        List<?> items = extractRawList(
+                response,
+                jsonPath,
+                "Ответ не содержит списка объектов стран",
+                "Список стран в ответе пуст"
+        );
         List<Map<?, ?>> result = new ArrayList<>(items.size());
         for (int i = 0; i < items.size(); i++) {
             Object item = items.get(i);
-            assertTrue(
-                    item instanceof Map<?, ?>,
-                    "Элемент [" + i + "] по пути " + jsonPath + " должен быть объектом, фактически: "
-                            + (item == null ? "null" : item.getClass().getSimpleName())
-            );
-            result.add((Map<?, ?>) item);
+            result.add(assertInstanceOf(Map.class, item, "Элемент [" + i + "] по пути " + jsonPath + " должен быть объектом"));
         }
         return result;
     }
 
-    private List<String> extractStringList(ValidatableResponse response, String jsonPath, String nullMessage, String emptyMessage) {
-        List<?> items = extractRawList(response, jsonPath, nullMessage, emptyMessage);
+    private List<String> extractStringList(ValidatableResponse response) {
+        String jsonPath = "$.data.objects[*].codes.alpha_3";
+        List<?> items = extractRawList(
+                response,
+                jsonPath,
+                "Ответ не содержит кодов alpha_3",
+                "Список кодов стран в ответе пуст"
+        );
         return toStringList(items, jsonPath);
     }
 
@@ -255,11 +263,7 @@ public class Checks {
         for (int i = 0; i < items.size(); i++) {
             Object item = items.get(i);
             assertNotNull(item, "Элемент [" + i + "] (" + context + ") не должен быть null");
-            assertTrue(
-                    item instanceof String,
-                    "Элемент [" + i + "] (" + context + ") должен быть строкой, фактически: " + item.getClass().getSimpleName()
-            );
-            result.add((String) item);
+            result.add(assertInstanceOf(String.class, item, "Элемент [" + i + "] (" + context + ") должен быть строкой"));
         }
         return result;
     }
@@ -267,11 +271,10 @@ public class Checks {
     private String extractAlpha3(Map<?, ?> countryObj) {
         Object codesObj = countryObj.get("codes");
         assertNotNull(codesObj, "Объект страны не содержит поля codes");
-        assertTrue(codesObj instanceof Map<?, ?>, "Поле codes должно быть объектом, фактически: " + codesObj.getClass().getSimpleName());
-        Object alpha3Obj = ((Map<?, ?>) codesObj).get("alpha_3");
+        Map<?, ?> codesMap = assertInstanceOf(Map.class, codesObj, "Поле codes должно быть объектом");
+        Object alpha3Obj = codesMap.get("alpha_3");
         assertNotNull(alpha3Obj, "Поле codes не содержит alpha_3");
-        assertTrue(alpha3Obj instanceof String, "Поле codes.alpha_3 должно быть строкой, фактически: " + alpha3Obj.getClass().getSimpleName());
-        String alpha3 = (String) alpha3Obj;
+        String alpha3 = assertInstanceOf(String.class, alpha3Obj, "Поле codes.alpha_3 должно быть строкой");
         assertTrue(ALPHA_3_PATTERN.matcher(alpha3).matches(), "Некорректный формат codes.alpha_3: " + alpha3);
         return alpha3;
     }
@@ -281,8 +284,8 @@ public class Checks {
         if (bordersObj == null) {
             return Collections.emptyList();
         }
-        assertTrue(bordersObj instanceof List<?>, "Поле borders для " + selfCode + " должно быть массивом, фактически: " + bordersObj.getClass().getSimpleName());
-        List<String> result = toStringList((List<?>) bordersObj, "границы для " + selfCode);
+        List<?> bordersList = assertInstanceOf(List.class, bordersObj, "Поле borders для " + selfCode + " должно быть массивом");
+        List<String> result = toStringList(bordersList, "границы для " + selfCode);
         validateAlpha3Codes(result, "границы для " + selfCode);
         assertFalse(
                 result.contains(selfCode),
