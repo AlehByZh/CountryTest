@@ -110,6 +110,19 @@ public class CountryTest {
         check.checkEmptyObjectsResponse(response);
     }
 
+    @ParameterizedTest(name = "Согласованность границ для репрезентативной страны {0}")
+    @ValueSource(strings = {"BLR", "VAT", "SMR", "DEU", "CHN"})
+    @DisplayName("Граничный случай: согласованность границ для репрезентативной выборки стран")
+    public void representativeCountriesBordersConsistencyTest(String countryCode) {
+        ValidatableResponse countryResp = step.sendGetNeighbours(countryCode);
+        List<String> borders = check.extractBorders(countryResp);
+        assertFalse(borders.isEmpty(), "Список граничных стран для " + countryCode + " не должен быть пустым");
+
+        ValidatableResponse reverseResp = step.sendGetBorderingCountries(countryCode);
+        List<String> borderingCountries = check.extractCountryCodes(reverseResp);
+        check.checkBorderingCountriesMatch(borders, borderingCountries, countryCode);
+    }
+
     private String resolveTargetCountry() {
         String raw = System.getProperty(Constants.COUNTRY_CODE_PROPERTY);
         if (raw == null || raw.isBlank()) {
