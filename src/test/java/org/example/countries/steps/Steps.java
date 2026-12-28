@@ -27,7 +27,7 @@ public class Steps extends Client {
                 .queryParam("response_fields", RESPONSE_FIELDS)
                 .when()
                 .get(path)
-                .then().log().all();
+                .then().log().ifValidationFails();
         log.info("Получение ответа на запрос по получению {}", targetDescription);
         return response;
     }
