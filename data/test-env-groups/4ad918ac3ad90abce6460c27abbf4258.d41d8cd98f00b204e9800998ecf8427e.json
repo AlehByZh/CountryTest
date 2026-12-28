@@ -1,0 +1,1 @@
+{"id":"4ad918ac3ad90abce6460c27abbf4258.d41d8cd98f00b204e9800998ecf8427e","fullName":"org.example.countries.tests.CountryTest.lowercaseCountryCodeTest","name":"Граничный случай: нижний регистр кода страны (blr) в /codes.alpha_3/{code}","status":"passed","testResultsByEnv":{"default":"d7fb0434256298183a5f08324dc0c9e9"}}

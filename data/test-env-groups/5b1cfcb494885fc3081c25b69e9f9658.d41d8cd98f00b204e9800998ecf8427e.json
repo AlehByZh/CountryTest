@@ -1,0 +1,1 @@
+{"id":"5b1cfcb494885fc3081c25b69e9f9658.d41d8cd98f00b204e9800998ecf8427e","fullName":"org.example.countries.tests.CountryContractTest.missingTokenUnauthorizedTest","name":"Негативный сценарий: 401 Unauthorized при отсутствии токена","status":"passed","testResultsByEnv":{"default":"d486d39a339ae2259469c6cbfabc3e72"}}

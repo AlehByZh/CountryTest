@@ -1,0 +1,1 @@
+{"id":"d45f5b033ffe5e8b144c2df8530bf388.d41d8cd98f00b204e9800998ecf8427e","fullName":"org.example.countries.tests.CountryContractTest.unknownCountryReturnsEmptyListTest","name":"Негативный сценарий: 200 OK и пустой data.objects для несуществующего кода страны","status":"passed","testResultsByEnv":{"default":"57022c22e853706f30de5eb86b9c775c"}}

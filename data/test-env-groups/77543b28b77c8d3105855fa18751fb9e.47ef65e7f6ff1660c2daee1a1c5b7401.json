@@ -1,0 +1,1 @@
+{"id":"77543b28b77c8d3105855fa18751fb9e.47ef65e7f6ff1660c2daee1a1c5b7401","fullName":"org.example.countries.tests.CountryContractTest.invalidBorderingCodeFormatTest","name":"Негативный сценарий: некорректный формат кода в /borders/{alpha_3} Некорректный формат кода \"B@R\" в /borders/\"B@R\"","status":"passed","testResultsByEnv":{"default":"30e11be208a1730e2023eabe11bda6ca"}}

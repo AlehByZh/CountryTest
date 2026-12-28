@@ -1,0 +1,1 @@
+{"id":"65923a999e86f8e8464375d65fe28b76.d41d8cd98f00b204e9800998ecf8427e","fullName":"org.example.countries.tests.CountryContractTest.invalidTokenUnauthorizedTest","name":"Негативный сценарий: 401 Unauthorized при невалидном токене","status":"passed","testResultsByEnv":{"default":"423e4be4a459ffeed2ce2600d7de4531"}}
