@@ -30,13 +30,24 @@ public class Client {
     private volatile String cachedToken;
 
     public RequestSpecification spec() {
+        return specWithToken(resolveApiToken());
+    }
+
+    public RequestSpecification specWithToken(String token) {
+        return baseSpec().auth().oauth2(token);
+    }
+
+    public RequestSpecification specWithoutAuth() {
+        return baseSpec();
+    }
+
+    private RequestSpecification baseSpec() {
         return given()
                 .config(REST_ASSURED_CONFIG)
                 .filter(ALLURE_FILTER)
                 .accept(ContentType.JSON)
                 .baseUri(Constants.BASE_URI)
-                .basePath(Constants.BASE_API)
-                .auth().oauth2(resolveApiToken());
+                .basePath(Constants.BASE_API);
     }
 
     private String resolveApiToken() {
