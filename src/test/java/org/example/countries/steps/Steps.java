@@ -1,6 +1,7 @@
 package org.example.countries.steps;
 
 import io.qameta.allure.Step;
+import io.restassured.http.Method;
 import io.restassured.response.Response;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
@@ -45,6 +46,19 @@ public class Steps {
         );
     }
 
+    @Step("Отправка запроса на получение страны {countryCode} с заголовком Authorization")
+    public ValidatableResponse sendGetNeighboursWithAuthHeader(String countryCode, String authorizationHeader) {
+        return requestByPath(
+                Method.GET,
+                "/codes.alpha_3/{code}",
+                "code",
+                countryCode,
+                null,
+                "границ для страны " + countryCode + " с пользовательским заголовком Authorization",
+                () -> client.specWithAuthHeader(authorizationHeader)
+        );
+    }
+
     @Step("Отправка запроса на получение страны {countryCode} без токена авторизации")
     public ValidatableResponse sendGetNeighboursWithoutToken(String countryCode) {
         return getByPath(
@@ -69,9 +83,22 @@ public class Steps {
         );
     }
 
-    @Step("Отправка запроса на несуществующий эндпоинт")
+    @Step("Отправка несуществующего запроса на эндпоинт")
     public ValidatableResponse sendGetUnknownEndpoint() {
-        return getByPath("/unknown-endpoint", null, null, null, "несуществующего эндпоинта", client::spec);
+        return requestByPath(Method.GET, "/unknown-endpoint", null, null, null, "несуществующего эндпоинта", client::spec);
+    }
+
+    @Step("Отправка {method}-запроса на GET-эндпоинт для страны {countryCode}")
+    public ValidatableResponse sendUnsupportedMethodToNeighbours(Method method, String countryCode) {
+        return requestByPath(
+                method,
+                "/codes.alpha_3/{code}",
+                "code",
+                countryCode,
+                null,
+                "проверки неподдерживаемого метода " + method + " для " + countryCode,
+                client::spec
+        );
     }
 
     private ValidatableResponse getByPath(
@@ -82,13 +109,26 @@ public class Steps {
             String targetDescription,
             Supplier<RequestSpecification> specSupplier
     ) {
-        log.info("Выполнение запроса для получения {}", targetDescription);
-        Response response = executeWithRateLimitRetry(path, pathParamName, pathParamValue, limit, specSupplier);
-        log.info("Получен ответ (статус {}) на запрос по получению {}", response.statusCode(), targetDescription);
+        return requestByPath(Method.GET, path, pathParamName, pathParamValue, limit, targetDescription, specSupplier);
+    }
+
+    private ValidatableResponse requestByPath(
+            Method method,
+            String path,
+            String pathParamName,
+            String pathParamValue,
+            Integer limit,
+            String targetDescription,
+            Supplier<RequestSpecification> specSupplier
+    ) {
+        log.info("Выполнение {} запроса для получения {}", method, targetDescription);
+        Response response = executeWithRateLimitRetry(method, path, pathParamName, pathParamValue, limit, specSupplier);
+        log.info("Получен ответ (статус {}) на {} запрос по получению {}", response.statusCode(), method, targetDescription);
         return response.then().log().ifValidationFails();
     }
 
     private Response executeWithRateLimitRetry(
+            Method method,
             String path,
             String pathParamName,
             String pathParamValue,
@@ -104,7 +144,7 @@ public class Steps {
             if (limit != null) {
                 spec.queryParam("limit", limit);
             }
-            Response response = spec.when().get(path);
+            Response response = spec.when().request(method, path);
             if (response.statusCode() != HTTP_TOO_MANY_REQUESTS || attempt >= MAX_RATE_LIMIT_RETRIES) {
                 return response;
             }

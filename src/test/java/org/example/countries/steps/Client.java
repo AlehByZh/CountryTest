@@ -37,6 +37,10 @@ public class Client {
         return baseSpec().auth().oauth2(token);
     }
 
+    public RequestSpecification specWithAuthHeader(String authorizationHeader) {
+        return baseSpec().header("Authorization", authorizationHeader);
+    }
+
     public RequestSpecification specWithoutAuth() {
         return baseSpec();
     }

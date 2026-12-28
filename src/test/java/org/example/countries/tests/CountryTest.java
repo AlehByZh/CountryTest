@@ -1,5 +1,6 @@
 package org.example.countries.tests;
 
+import io.restassured.http.Method;
 import io.restassured.response.ValidatableResponse;
 import org.example.countries.constants.Constants;
 import org.example.countries.steps.Checks;
@@ -10,7 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Locale;
@@ -90,6 +93,84 @@ public class CountryTest {
     public void unknownEndpointNotFoundTest() {
         ValidatableResponse response = step.sendGetUnknownEndpoint();
         check.checkErrorResponse(response, HTTP_NOT_FOUND);
+    }
+
+    @ParameterizedTest(name = "Островное государство {0} имеет пустой список borders в /codes.alpha_3/{0}")
+    @ValueSource(strings = {"ISL", "JPN", "AUS"})
+    @DisplayName("Граничный случай: у островного государства пустое поле borders")
+    public void islandCountryHasEmptyBordersTest(String islandCode) {
+        ValidatableResponse response = step.sendGetNeighbours(islandCode);
+        List<String> borders = check.extractBorders(response);
+        check.checkEmptyBorders(borders, islandCode);
+    }
+
+    @ParameterizedTest(name = "Обратный поиск /borders/{0} для островного государства возвращает пустой data.objects")
+    @ValueSource(strings = {"ISL", "JPN", "AUS"})
+    @DisplayName("Граничный случай: обратный поиск /borders/{alpha_3} для островного государства возвращает пустой список")
+    public void islandCountryHasNoBorderingCountriesTest(String islandCode) {
+        ValidatableResponse response = step.sendGetBorderingCountries(islandCode);
+        check.checkEmptyObjectsResponse(response);
+    }
+
+    @ParameterizedTest(name = "Согласованность границ для репрезентативной страны {0}")
+    @ValueSource(strings = {"BLR", "VAT", "SMR", "DEU", "CHN"})
+    @DisplayName("Граничный случай: согласованность границ для репрезентативной выборки стран")
+    public void representativeCountriesBordersConsistencyTest(String countryCode) {
+        ValidatableResponse countryResp = step.sendGetNeighbours(countryCode);
+        List<String> borders = check.extractBorders(countryResp);
+        assertFalse(borders.isEmpty(), "Список граничных стран для " + countryCode + " не должен быть пустым");
+
+        ValidatableResponse reverseResp = step.sendGetBorderingCountries(countryCode);
+        List<String> borderingCountries = check.extractCountryCodes(reverseResp);
+        check.checkBorderingCountriesMatch(borders, borderingCountries, countryCode);
+    }
+
+    @Test
+    @DisplayName("Граничный случай: нижний регистр кода страны (blr) в /codes.alpha_3/{code}")
+    public void lowercaseCountryCodeTest() {
+        String lowercaseCode = targetCountry.toLowerCase(Locale.ROOT);
+        ValidatableResponse response = step.sendGetNeighbours(lowercaseCode);
+        check.checkLowercaseCountryResponse(response, ourNeighbours, lowercaseCode);
+    }
+
+    @Test
+    @DisplayName("Граничный случай: нижний регистр кода страны (blr) в /borders/{alpha_3}")
+    public void lowercaseBorderingCountryCodeTest() {
+        String lowercaseCode = targetCountry.toLowerCase(Locale.ROOT);
+        ValidatableResponse response = step.sendGetBorderingCountries(lowercaseCode);
+        check.checkLowercaseBorderingResponse(response, ourNeighbours, lowercaseCode);
+    }
+
+    @ParameterizedTest(name = "Некорректный формат кода {0} в /codes.alpha_3/{0}")
+    @ValueSource(strings = {"BL", "BLRR", "123", "B@R", "BL!"})
+    @DisplayName("Негативный сценарий: некорректный формат кода в /codes.alpha_3/{code}")
+    public void invalidCountryCodeFormatTest(String invalidCode) {
+        ValidatableResponse response = step.sendGetNeighbours(invalidCode);
+        check.checkEmptyOrClientErrorResponse(response, "/codes.alpha_3/" + invalidCode);
+    }
+
+    @ParameterizedTest(name = "Некорректный формат кода {0} в /borders/{0}")
+    @ValueSource(strings = {"BL", "BLRR", "123", "B@R", "BL!"})
+    @DisplayName("Негативный сценарий: некорректный формат кода в /borders/{alpha_3}")
+    public void invalidBorderingCodeFormatTest(String invalidCode) {
+        ValidatableResponse response = step.sendGetBorderingCountries(invalidCode);
+        check.checkEmptyOrClientErrorResponse(response, "/borders/" + invalidCode);
+    }
+
+    @ParameterizedTest(name = "Негативный сценарий: 401 Unauthorized при заголовке Authorization: {0}")
+    @ValueSource(strings = {"Bearer ", "Basic dXNlcjpwYXNz"})
+    @DisplayName("Негативный сценарий: 401 Unauthorized при пустом Bearer или схеме Basic")
+    public void invalidAuthHeaderSchemeUnauthorizedTest(String authHeader) {
+        ValidatableResponse response = step.sendGetNeighboursWithAuthHeader(targetCountry, authHeader);
+        check.checkErrorResponse(response, HTTP_UNAUTHORIZED);
+    }
+
+    @ParameterizedTest(name = "Негативный сценарий: неподдерживаемый HTTP-метод {0} на GET-эндпоинте")
+    @EnumSource(value = Method.class, names = {"POST", "DELETE"})
+    @DisplayName("Негативный сценарий: неподдерживаемые HTTP-методы (POST, DELETE) на GET-эндпоинте")
+    public void unsupportedHttpMethodTest(Method method) {
+        ValidatableResponse response = step.sendUnsupportedMethodToNeighbours(method, targetCountry);
+        check.checkUnsupportedMethodResponse(response);
     }
 
     private String resolveTargetCountry() {
