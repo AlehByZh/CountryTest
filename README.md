@@ -1,30 +1,40 @@
 # CountryTest (`TestJunit5`)
 
-Автотесты для проверки REST API сервиса стран (`https://api.restcountries.com/countries/v5`).  
-Основной сценарий проверяет **симметричность границ**: получает список пограничных стран для Беларуси (`BLR`) и убеждается, что каждая из этих стран также содержит `BLR` в своём списке `borders`.
+Автотесты для проверки REST API сервиса стран (`https://api.restcountries.com/countries/v5`).
+
+## Что проверяется
+
+- **`countryTest`** (`GET /codes.alpha_3/{code}`): получает список пограничных стран для целевой страны (по умолчанию `BLR`, настраивается через `-Dcountry.code`) и проверяет, что каждая из них также содержит целевую страну в своём списке `borders`.
+- **`reverseBordersConsistencyTest`** (`GET /borders/{alpha_3}`): выполняет обратный поиск граничащих стран и сверяет результат с полем `borders` целевой страны.
+- **Негативные сценарии контракта v5**: проверка статусов `401 Unauthorized` (невалидный или отсутствующий токен), `200 OK` с пустым `data.objects` (несуществующий код страны `ZZZ`) и `404 Not Found` (несуществующий маршрут), а также структуры массива `errors`.
 
 ## Стек технологий
 
 - **Java:** 17
 - **Сборка:** Maven (`maven-compiler-plugin` 3.13.0, `maven-surefire-plugin` 3.5.3)
 - **Тест-фреймворк:** JUnit Jupiter (`junit-bom` 6.1.3)
-- **HTTP-клиент и JSONPath:** RestAssured 7.0.0, `json-path-jayway` 7.0.0
+- **HTTP и JSONPath:** RestAssured 7.0.0, `json-path-jayway` 7.0.0
 - **Отчётность:** Allure 3 (`allure-bom` 3.2.0, `allure-maven` 3.2.0, `reportVersion` 3.34.1), AspectJ Weaver 1.9.22
 - **Логирование:** SLF4J 2.0.20 (`slf4j-simple`)
 
 ## Структура проекта
 
 ```text
+├── .github/workflows/
+│   └── tests.yml                             # CI-пайплайн GitHub Actions + деплой Allure в GitHub Pages
 ├── pom.xml
-└── src/test/java/org/example/countries/
-    ├── constants/
-    │   └── Constants.java      # Базовый URI, путь API, коды стран и имена настроек токена
-    ├── steps/
-    │   ├── Client.java         # Базовая спецификация RestAssured, Allure-фильтр и OAuth2-токен
-    │   ├── Steps.java          # HTTP-шаги (запросы к API)
-    │   └── Checks.java         # Проверки ответа и извлечение списка borders
-    └── tests/
-        └── CountryTest.java    # Параметризованный тест взаимной граничности стран
+└── src/test/
+    ├── java/org/example/countries/
+    │   ├── constants/
+    │   │   └── Constants.java                # Базовый URI, путь API, дефолтный код страны и имена настроек
+    │   ├── steps/
+    │   │   ├── Client.java                   # Конфигурация RestAssured (таймауты, маскирование), Allure-фильтр и токен
+    │   │   ├── Steps.java                    # HTTP-шаги с @Step, параметром limit и ретраем при 429
+    │   │   └── Checks.java                   # Типобезопасный парсинг ответов, проверка границ и errors
+    │   └── tests/
+    │       └── CountryTest.java              # Позитивные и негативные тесты Countries API v5
+    └── resources/
+        └── simplelogger.properties           # Настройки формата и уровня логирования slf4j-simple
 ```
 
 ## Предварительные требования
@@ -82,8 +92,14 @@
 
 ## Запуск тестов
 
+Запуск со страной по умолчанию (`BLR`):
 ```powershell
 mvn clean test
+```
+
+Запуск для другой страны (3-буквенный код `alpha_3`):
+```powershell
+mvn clean test "-Dcountry.code=POL"
 ```
 
 ## Генерация Allure-отчёта
@@ -100,14 +116,11 @@ mvn allure:serve
 mvn allure:report
 ```
 
-## Использование в CI/CD (GitHub Actions)
+## Использование в CI/CD (GitHub Actions и GitHub Pages)
+
+Workflow [`.github/workflows/tests.yml`](.github/workflows/tests.yml) запускается при мерже Pull Request в `main` или вручную через **Actions → Run API tests → Run workflow**:
 
 1. Добавьте токен в секреты репозитория:  
    `Settings -> Secrets and variables -> Actions -> New repository secret` с именем `REST_COUNTRIES_TOKEN`.
-2. Передавайте секрет в шаг запуска тестов через переменную окружения:
-   ```yaml
-   - name: Run tests
-     env:
-       REST_COUNTRIES_TOKEN: ${{ secrets.REST_COUNTRIES_TOKEN }}
-     run: mvn test
-   ```
+2. После прогона тестов генерируется отчёт Allure 3 с историей (`history.jsonl`) и публикуется в ветку `gh-pages`.
+3. Опубликованный отчёт доступен по адресу: `https://alehbyzh.github.io/CountryTest/`.

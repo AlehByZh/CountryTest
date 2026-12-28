@@ -7,39 +7,49 @@ import org.example.countries.steps.Steps;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static java.net.HttpURLConnection.HTTP_NOT_FOUND;
+import static java.net.HttpURLConnection.HTTP_UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@DisplayName("Проверка взаимной граничности стран для " + Constants.BLR_CODE)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@DisplayName("Проверка взаимной граничности и контракта Countries API v5")
 public class CountryTest {
 
-    private static final Steps step = new Steps();
-    private static final Checks check = new Checks();
-    private static List<String> ourNeighbours;
+    private static final Pattern ALPHA_3_PATTERN = Pattern.compile("^[A-Z]{3}$");
+    private static final String NON_EXISTENT_COUNTRY_CODE = "ZZZ";
+
+    private final Steps step = new Steps();
+    private final Checks check = new Checks();
+    private final String targetCountry = resolveTargetCountry();
+    private List<String> ourNeighbours;
 
     @BeforeAll
-    public static void beforeAll() {
-        ValidatableResponse response = step.sendGetNeighbours(Constants.BLR_CODE);
+    public void beforeAll() {
+        ValidatableResponse response = step.sendGetNeighbours(targetCountry);
         ourNeighbours = check.extractBorders(response);
-        assertFalse(ourNeighbours.isEmpty(), "Список граничных стран для " + Constants.BLR_CODE + " не должен быть пустым");
+        assertFalse(ourNeighbours.isEmpty(), "Список граничных стран для " + targetCountry + " не должен быть пустым");
     }
 
-    static Stream<Arguments> countryData() {
+    Stream<Arguments> countryData() {
         assertNotNull(ourNeighbours, "Список граничных стран не инициализирован");
         return ourNeighbours.stream()
-                .map(countryCode -> Arguments.of(countryCode, Constants.BLR_CODE));
+                .map(countryCode -> Arguments.of(countryCode, targetCountry));
     }
 
     @ParameterizedTest(name = "Страна {0} должна граничить с {1}")
     @MethodSource("countryData")
-    @DisplayName("Проверка граничности стран")
+    @DisplayName("Проверка взаимной граничности стран")
     public void countryTest(String country, String neighbour) {
         ValidatableResponse testResp = step.sendGetNeighbours(country);
         List<String> neighbours = check.extractBorders(testResp);
@@ -47,10 +57,52 @@ public class CountryTest {
     }
 
     @Test
-    @DisplayName("Проверка двусторонней согласованности границ через /borders/" + Constants.BLR_CODE)
+    @DisplayName("Проверка двусторонней согласованности границ через /borders/{alpha_3}")
     public void reverseBordersConsistencyTest() {
-        ValidatableResponse reverseResp = step.sendGetBorderingCountries(Constants.BLR_CODE);
+        ValidatableResponse reverseResp = step.sendGetBorderingCountries(targetCountry);
         List<String> borderingCountries = check.extractCountryCodes(reverseResp);
-        check.checkBorderingCountriesMatch(ourNeighbours, borderingCountries, Constants.BLR_CODE);
+        check.checkBorderingCountriesMatch(ourNeighbours, borderingCountries, targetCountry);
+    }
+
+    @Test
+    @DisplayName("Негативный сценарий: 401 Unauthorized при невалидном токене")
+    public void invalidTokenUnauthorizedTest() {
+        ValidatableResponse response = step.sendGetNeighboursWithToken(targetCountry, "invalid-token");
+        check.checkErrorResponse(response, HTTP_UNAUTHORIZED);
+    }
+
+    @Test
+    @DisplayName("Негативный сценарий: 401 Unauthorized при отсутствии токена")
+    public void missingTokenUnauthorizedTest() {
+        ValidatableResponse response = step.sendGetNeighboursWithoutToken(targetCountry);
+        check.checkErrorResponse(response, HTTP_UNAUTHORIZED);
+    }
+
+    @Test
+    @DisplayName("Негативный сценарий: 200 OK и пустой data.objects для несуществующего кода страны")
+    public void unknownCountryReturnsEmptyListTest() {
+        ValidatableResponse response = step.sendGetNeighbours(NON_EXISTENT_COUNTRY_CODE);
+        check.checkEmptyObjectsResponse(response);
+    }
+
+    @Test
+    @DisplayName("Негативный сценарий: 404 Not Found для несуществующего маршрута")
+    public void unknownEndpointNotFoundTest() {
+        ValidatableResponse response = step.sendGetUnknownEndpoint();
+        check.checkErrorResponse(response, HTTP_NOT_FOUND);
+    }
+
+    private String resolveTargetCountry() {
+        String raw = System.getProperty(Constants.COUNTRY_CODE_PROPERTY);
+        if (raw == null || raw.isBlank()) {
+            return Constants.DEFAULT_COUNTRY_CODE;
+        }
+        String normalized = raw.trim().toUpperCase(Locale.ROOT);
+        if (!ALPHA_3_PATTERN.matcher(normalized).matches()) {
+            throw new IllegalArgumentException(
+                    "Invalid -" + Constants.COUNTRY_CODE_PROPERTY + " value: '" + raw + "'. Expected 3 uppercase letters (e.g. BLR)."
+            );
+        }
+        return normalized;
     }
 }
