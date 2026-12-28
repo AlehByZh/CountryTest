@@ -71,6 +71,16 @@ public class Checks {
         );
     }
 
+    @Step("Проверка, что страна {countryCode} не имеет сухопутных границ")
+    public void checkEmptyBorders(List<String> borders, String countryCode) {
+        assertNotNull(borders, "Список граничных стран для " + countryCode + " не должен быть null");
+        assertTrue(
+                borders.isEmpty(),
+                "Островное государство " + countryCode + " не должно иметь сухопутных границ, фактически: " + borders
+        );
+        log.info("Подтверждено отсутствие сухопутных границ у страны {}", countryCode);
+    }
+
     @Step("Проверка согласованности обратного поиска границ для {targetCountry}")
     public void checkBorderingCountriesMatch(List<String> expectedNeighbours, List<String> actualBorderingCountries, String targetCountry) {
         assertNotNull(expectedNeighbours, "Ожидаемый список соседей не должен быть null");

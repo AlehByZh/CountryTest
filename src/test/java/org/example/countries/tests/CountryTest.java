@@ -11,6 +11,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Locale;
@@ -90,6 +91,23 @@ public class CountryTest {
     public void unknownEndpointNotFoundTest() {
         ValidatableResponse response = step.sendGetUnknownEndpoint();
         check.checkErrorResponse(response, HTTP_NOT_FOUND);
+    }
+
+    @ParameterizedTest(name = "Островное государство {0} имеет пустой список borders в /codes.alpha_3/{0}")
+    @ValueSource(strings = {"ISL", "JPN", "AUS"})
+    @DisplayName("Граничный случай: у островного государства пустое поле borders")
+    public void islandCountryHasEmptyBordersTest(String islandCode) {
+        ValidatableResponse response = step.sendGetNeighbours(islandCode);
+        List<String> borders = check.extractBorders(response);
+        check.checkEmptyBorders(borders, islandCode);
+    }
+
+    @ParameterizedTest(name = "Обратный поиск /borders/{0} для островного государства возвращает пустой data.objects")
+    @ValueSource(strings = {"ISL", "JPN", "AUS"})
+    @DisplayName("Граничный случай: обратный поиск /borders/{alpha_3} для островного государства возвращает пустой список")
+    public void islandCountryHasNoBorderingCountriesTest(String islandCode) {
+        ValidatableResponse response = step.sendGetBorderingCountries(islandCode);
+        check.checkEmptyObjectsResponse(response);
     }
 
     private String resolveTargetCountry() {
