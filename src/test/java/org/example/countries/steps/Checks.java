@@ -9,12 +9,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 import static java.net.HttpURLConnection.HTTP_OK;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,6 +54,7 @@ public class Checks {
                 "Ответ не содержит кодов alpha_3",
                 "Список кодов стран в ответе пуст"
         );
+        validateAlpha3Codes(codes, "ответ /borders");
         log.info("Статус ответа {}, извлечены коды стран: {}", HTTP_OK, codes);
         attachAllureParameter("countryCodes", codes.toString());
         return codes;
@@ -72,10 +75,22 @@ public class Checks {
         assertNotNull(expectedNeighbours, "Ожидаемый список соседей не должен быть null");
         assertNotNull(actualBorderingCountries, "Фактический список граничащих стран не должен быть null");
         log.info("Сравнение соседей {} ({}) с результатами обратного поиска ({})", targetCountry, expectedNeighbours, actualBorderingCountries);
-        assertEquals(
-                Set.copyOf(expectedNeighbours),
-                Set.copyOf(actualBorderingCountries),
-                "Список стран из /borders/" + targetCountry + " не совпадает с полем borders страны " + targetCountry
+        assertAll(
+                () -> assertEquals(
+                        new HashSet<>(expectedNeighbours).size(),
+                        expectedNeighbours.size(),
+                        "В ожидаемом списке соседей " + targetCountry + " обнаружены дубликаты: " + expectedNeighbours
+                ),
+                () -> assertEquals(
+                        new HashSet<>(actualBorderingCountries).size(),
+                        actualBorderingCountries.size(),
+                        "В списке стран из /borders/" + targetCountry + " обнаружены дубликаты: " + actualBorderingCountries
+                ),
+                () -> assertEquals(
+                        Set.copyOf(expectedNeighbours),
+                        Set.copyOf(actualBorderingCountries),
+                        "Список стран из /borders/" + targetCountry + " не совпадает с полем borders страны " + targetCountry
+                )
         );
     }
 
@@ -103,18 +118,27 @@ public class Checks {
         @SuppressWarnings("unchecked")
         List<String> borders = (List<String>) countryObj.get("borders");
         List<String> result = borders != null ? borders : Collections.emptyList();
-        for (String borderCode : result) {
-            assertNotNull(borderCode, "Код граничной страны для " + selfCode + " не должен быть null");
-            assertTrue(
-                    ALPHA_3_PATTERN.matcher(borderCode).matches(),
-                    "Некорректный формат alpha-3 кода границы для " + selfCode + ": " + borderCode
-            );
-        }
+        validateAlpha3Codes(result, "границы для " + selfCode);
         assertFalse(
                 result.contains(selfCode),
                 "Список границ страны " + selfCode + " не должен содержать её собственный код"
         );
         return result;
+    }
+
+    private void validateAlpha3Codes(List<String> codes, String context) {
+        Set<String> seen = new HashSet<>();
+        for (String code : codes) {
+            assertNotNull(code, "Код страны (" + context + ") не должен быть null");
+            assertTrue(
+                    ALPHA_3_PATTERN.matcher(code).matches(),
+                    "Некорректный формат alpha-3 кода (" + context + "): " + code
+            );
+            assertTrue(
+                    seen.add(code),
+                    "Обнаружен дубликат кода страны (" + context + "): " + code
+            );
+        }
     }
 
     private void attachAllureParameter(String name, String value) {
