@@ -123,6 +123,38 @@ public class CountryTest {
         check.checkBorderingCountriesMatch(borders, borderingCountries, countryCode);
     }
 
+    @Test
+    @DisplayName("Граничный случай: нижний регистр кода страны (blr) в /codes.alpha_3/{code}")
+    public void lowercaseCountryCodeTest() {
+        String lowercaseCode = targetCountry.toLowerCase(Locale.ROOT);
+        ValidatableResponse response = step.sendGetNeighbours(lowercaseCode);
+        check.checkLowercaseCountryResponse(response, ourNeighbours, lowercaseCode);
+    }
+
+    @Test
+    @DisplayName("Граничный случай: нижний регистр кода страны (blr) в /borders/{alpha_3}")
+    public void lowercaseBorderingCountryCodeTest() {
+        String lowercaseCode = targetCountry.toLowerCase(Locale.ROOT);
+        ValidatableResponse response = step.sendGetBorderingCountries(lowercaseCode);
+        check.checkLowercaseBorderingResponse(response, ourNeighbours, lowercaseCode);
+    }
+
+    @ParameterizedTest(name = "Некорректный формат кода {0} в /codes.alpha_3/{0}")
+    @ValueSource(strings = {"BL", "BLRR", "123", "B@R", "BL!"})
+    @DisplayName("Негативный сценарий: некорректный формат кода в /codes.alpha_3/{code}")
+    public void invalidCountryCodeFormatTest(String invalidCode) {
+        ValidatableResponse response = step.sendGetNeighbours(invalidCode);
+        check.checkEmptyOrClientErrorResponse(response, "/codes.alpha_3/" + invalidCode);
+    }
+
+    @ParameterizedTest(name = "Некорректный формат кода {0} в /borders/{0}")
+    @ValueSource(strings = {"BL", "BLRR", "123", "B@R", "BL!"})
+    @DisplayName("Негативный сценарий: некорректный формат кода в /borders/{alpha_3}")
+    public void invalidBorderingCodeFormatTest(String invalidCode) {
+        ValidatableResponse response = step.sendGetBorderingCountries(invalidCode);
+        check.checkEmptyOrClientErrorResponse(response, "/borders/" + invalidCode);
+    }
+
     private String resolveTargetCountry() {
         String raw = System.getProperty(Constants.COUNTRY_CODE_PROPERTY);
         if (raw == null || raw.isBlank()) {

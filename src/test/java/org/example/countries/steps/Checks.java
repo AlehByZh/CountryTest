@@ -16,12 +16,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import static java.net.HttpURLConnection.HTTP_BAD_REQUEST;
+import static java.net.HttpURLConnection.HTTP_NOT_FOUND;
 import static java.net.HttpURLConnection.HTTP_OK;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class Checks {
 
@@ -116,6 +119,66 @@ public class Checks {
         assertTrue(raw instanceof List<?>, "Поле data.objects должно быть массивом, фактически: " + raw.getClass().getSimpleName());
         assertTrue(((List<?>) raw).isEmpty(), "Ожидался пустой список data.objects, фактически: " + raw);
         log.info("Подтверждён статус 200 и пустой список data.objects");
+    }
+
+    @Step("Проверка ответа для некорректного формата кода ({context}): 200 с пустым data.objects или 400/404 с errors")
+    public void checkEmptyOrClientErrorResponse(@Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response, String context) {
+        int statusCode = response.extract().statusCode();
+        if (statusCode == HTTP_OK) {
+            checkEmptyObjectsResponse(response);
+        } else if (statusCode == HTTP_BAD_REQUEST || statusCode == HTTP_NOT_FOUND) {
+            checkErrorResponse(response, statusCode);
+        } else {
+            fail("Для некорректного кода (" + context + ") ожидался статус 200, 400 или 404, фактически: " + statusCode);
+        }
+    }
+
+    @Step("Проверка ответа /codes.alpha_3/{code} для кода в нижнем регистре")
+    public void checkLowercaseCountryResponse(
+            @Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response,
+            List<String> expectedBorders,
+            String code
+    ) {
+        int statusCode = response.extract().statusCode();
+        if (statusCode == HTTP_OK) {
+            Object raw = response.extract().path("$.data.objects");
+            if (raw instanceof List<?> && ((List<?>) raw).isEmpty()) {
+                checkEmptyObjectsResponse(response);
+            } else {
+                List<String> actualBorders = extractBorders(response);
+                assertEquals(
+                        Set.copyOf(expectedBorders),
+                        Set.copyOf(actualBorders),
+                        "Список borders для " + code + " должен совпадать с ожидаемым: " + expectedBorders
+                );
+            }
+        } else if (statusCode == HTTP_BAD_REQUEST) {
+            checkErrorResponse(response, HTTP_BAD_REQUEST);
+        } else {
+            fail("Для кода в нижнем регистре (" + code + ") ожидался статус 200 или 400, фактически: " + statusCode);
+        }
+    }
+
+    @Step("Проверка ответа /borders/{code} для кода в нижнем регистре")
+    public void checkLowercaseBorderingResponse(
+            @Param(mode = Parameter.Mode.HIDDEN) ValidatableResponse response,
+            List<String> expectedBorders,
+            String code
+    ) {
+        int statusCode = response.extract().statusCode();
+        if (statusCode == HTTP_OK) {
+            Object raw = response.extract().path("$.data.objects");
+            if (raw instanceof List<?> && ((List<?>) raw).isEmpty()) {
+                checkEmptyObjectsResponse(response);
+            } else {
+                List<String> actualCodes = extractCountryCodes(response);
+                checkBorderingCountriesMatch(expectedBorders, actualCodes, code);
+            }
+        } else if (statusCode == HTTP_BAD_REQUEST) {
+            checkErrorResponse(response, HTTP_BAD_REQUEST);
+        } else {
+            fail("Для кода в нижнем регистре (/borders/" + code + ") ожидался статус 200 или 400, фактически: " + statusCode);
+        }
     }
 
     @Step("Проверка ответа с ошибкой: статус {expectedStatus} и формат массива errors")
